@@ -129,17 +129,14 @@ test('PDF embedding uses durable document route and preserves PDF bytes', async 
   assert.equal(calls, 2);
 });
 
-test('video detection polls the scoped durable result endpoint', async () => {
+test('detection results poll the scoped durable result endpoint', async () => {
   let calls=0; const requestId='req_'+'c'.repeat(64);
   const sdk=new Etchv({apiKey:'test-key',fetch:async(url) => {
     calls++;
-    if(calls===1) {
-      assert.equal(url.pathname,'/watermarks/videos/detect');
-      return Response.json({request_id:requestId},{status:202,headers:{'retry-after':'0.01'}});
-    }
     assert.equal(url.pathname,`/watermarks/detection-jobs/${requestId}/result`);
+    if(calls===1) return Response.json({request_id:requestId},{status:202,headers:{'retry-after':'0.01'}});
     return Response.json({watermarked:false,confidence:.5,watermark_id:null,units:[{index:0,watermarked:false,confidence:.5,watermark_id:null}]});
   }});
-  assert.equal((await sdk.detectVideo(new Uint8Array([0]))).watermarked,false);
+  assert.equal((await sdk.getDetectionResult(requestId)).watermarked,false);
   assert.equal(calls,2);
 });

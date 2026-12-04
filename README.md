@@ -1,7 +1,7 @@
 # Etchv Node SDK
 
 Official server-side Node.js client for [Etchv](https://etchv.com): embed and
-detect invisible forensic watermarks in images, PDFs and videos.
+detect invisible forensic watermarks in images, PDFs and documents.
 
 ## Install
 
@@ -32,14 +32,12 @@ const detection = await client.detectImage(result.image);
 console.log(detection.watermarked, detection.watermarkId, detection.confidence);
 ```
 
-Use `embedDocument` / `detectDocument` for PDF, DOCX and PPTX and `embedVideo` /
-`detectVideo` for MP4, MOV, WebM, Matroska, MPEG and AVI
-([supported codecs](https://etchv.com/docs/api/videos#supported-files)). Image
-and PDF uploads are limited to 50 MB; DOCX, PPTX and video uploads to 20 MB. A
+Use `embedDocument` / `detectDocument` for PDF, DOCX and PPTX. Image
+and PDF uploads are limited to 50 MB; DOCX and PPTX uploads to 20 MB. A
 PDF has 1 to 2,000 pages, and its watermarked copy must fit in 95 MB with 48 KB
 per page, so a 2,000-page PDF can be up to about 1 MB. Detection takes the files
-Etchv delivered: up to 192 MB for images, 95 MB for PDFs and 100 MB for DOCX,
-PPTX and video. Detection recovers a SHA-256 digest of your data, not the data
+Etchv delivered: up to 192 MB for images, 95 MB for PDFs and 100 MB for DOCX
+and PPTX. Detection recovers a SHA-256 digest of your data, not the data
 itself. Every method accepts `signal` and `timeout`.
 
 ## Large files
@@ -83,7 +81,7 @@ normal credits instead. `result.accelerator` reports what actually ran
 `accelerator_requested` and `accelerator`.
 
 ```js
-const fast = await client.embedVideo(videoBytes, { recipient: 'customer-123' }, { accelerator: 'gpu' });
+const fast = await client.embedDocument(pdfBytes, { recipient: 'customer-123' }, { accelerator: 'gpu' });
 console.log(fast.accelerator); // 'gpu', or 'cpu' after a fallback
 ```
 
@@ -102,7 +100,7 @@ result (kept 24 hours) without another charge.
 
 ## Many files at once
 
-A batch watermarks up to 100 images, PDF, DOCX and PPTX documents, and videos
+A batch watermarks up to 100 images and PDF, DOCX and PPTX documents
 with one call.
 `submitBatch` creates the batch, uploads every file to its own signed URL
 (four at a time, never with your API key) and starts it. Each item has its own
@@ -212,14 +210,14 @@ API failures reject with `EtchvError` or a subclass such as
 `AuthenticationError`, `PermissionDeniedError`, `ConflictError`, `GoneError`,
 `InvalidRequestError`, `RateLimitError` or `EtchvTimeoutError`. Each carries
 `statusCode`, `detail` and `requestId` (quote it to support). Messages never
-include your API key. Embedding, video detection, async submissions and job
+include your API key. Embedding, async submissions and job
 results retry HTTP 429 and transient 5xx responses after `Retry-After` (up to 5 s
 per wait) until the call deadline; other calls reject with `RateLimitError` so you
 can back off. Errors also expose `code` (for example `rate_limited` or
 `concurrency_limited`), `limit` and `retryAfter` in seconds when the API sends them.
 
 These calls also retry a dropped connection within the call deadline:
-`embedImage`, `embedDocument`, `embedVideo`, `detectVideo`, `submitEmbed`,
+`embedImage`, `embedDocument`, `submitEmbed`,
 `submitDetection`, `getEmbedResult`, `getDetectionResult`, `submitBatch`,
 `submitBatchZip`, `getBatch`, `waitForBatch`, `cancelBatch`, `listBatches`,
 `createLink`, `detectImage`, `detectDocument`, `downloadAsset`,

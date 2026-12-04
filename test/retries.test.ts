@@ -90,7 +90,6 @@ test('keepResult is sent as the keep_result query parameter', async () => {
   await sdk.detectDocument(png, { keepResult: true, accelerator: 'gpu' });
   assert.deepEqual(queries, ['', '?keep_result=false', '?keep_result=true&accelerator=gpu']);
   await assert.rejects(sdk.detectImage(png, { keepResult: 'no' as any }), /keepResult must be a boolean/);
-  await assert.rejects(sdk.detectVideo(png, { keepResult: false } as any), /image and document detection only/);
 });
 
 test('a consumed upload is uploaded again and resent with the same key', async (t) => {

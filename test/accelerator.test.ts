@@ -38,10 +38,10 @@ test('accelerator combines with storage and webhook query parameters on async su
     seen.push(new URL(url));
     return Response.json({ request_id: job, status: 'queued', accelerator_requested: 'gpu', accelerator: null }, { status: 202 });
   }) });
-  const receipt = await sdk.submitEmbed('videos', png, { a: 1 }, { webhookId, storageDestinationId: destination, storageKey: 'k', accelerator: 'gpu' });
+  const receipt = await sdk.submitEmbed('documents', png, { a: 1 }, { webhookId, storageDestinationId: destination, storageKey: 'k', accelerator: 'gpu' });
   assert.equal(receipt.accelerator_requested, 'gpu');
   await sdk.submitDetection('documents', png, { webhookId, accelerator: 'gpu' });
-  assert.equal(seen[0].pathname, '/watermarks/videos/async');
+  assert.equal(seen[0].pathname, '/watermarks/documents/async');
   assert.deepEqual(Object.fromEntries(seen[0].searchParams),
     { webhook_id: webhookId, storage_destination_id: destination, storage_key: 'k', accelerator: 'gpu' });
   assert.equal(seen[1].pathname, '/watermarks/documents/detect/async');
@@ -89,8 +89,8 @@ test('durable GPU jobs poll the trusted result path and report the accelerator f
     if (detectCalls.length === 1) return Response.json({ request_id: job }, { status: 202, headers: { 'retry-after': '0.01' } });
     return detection({ accelerator_requested: 'gpu', accelerator: 'gpu' });
   }) });
-  assert.equal((await detect.detectVideo(png, { accelerator: 'gpu' })).accelerator, 'gpu');
-  assert.equal(detectCalls[0].pathname + detectCalls[0].search, '/watermarks/videos/detect?accelerator=gpu');
+  assert.equal((await detect.getDetectionResult(job)).accelerator, 'gpu');
+  assert.equal(detectCalls[0].pathname, `/watermarks/detection-jobs/${job}/result`);
   assert.equal(detectCalls[1].pathname, `/watermarks/detection-jobs/${job}/result`);
 
   const header = new Etchv({ apiKey: 'test-key', fetch: mock(() => detection({ accelerator: 'gpu' }, { 'x-etchv-accelerator': 'cpu' })) });

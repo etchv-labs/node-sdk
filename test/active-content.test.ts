@@ -46,7 +46,7 @@ test('invalid values and other media are refused before any request', async () =
   // @ts-expect-error activeContent is a document embedding option
   await assert.rejects(sdk.embedImage(pdf, { a: 1 }, { activeContent: 'keep' }), /PDF documents only/);
   // @ts-expect-error activeContent is a document embedding option
-  await assert.rejects(sdk.submitEmbed('videos', pdf, { a: 1 }, { activeContent: 'keep' }), /PDF documents only/);
+  await assert.rejects(sdk.submitEmbed('images', pdf, { a: 1 }, { activeContent: 'keep' }), /PDF documents only/);
   // @ts-expect-error activeContent is a document embedding option
   await assert.rejects(sdk.detectDocument(pdf, { activeContent: 'keep' }), /PDF documents only/);
   assert.equal(calls, 0);

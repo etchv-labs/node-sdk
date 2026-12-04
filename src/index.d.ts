@@ -11,8 +11,8 @@ export declare const UPLOAD_MIN_BYTES_PER_SECOND: number;
 export declare const ARCHIVE_MAX_BYTES: number;
 
 export type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
-export type Media = 'images' | 'documents' | 'videos';
-export type MediaType = 'image' | 'document' | 'video';
+export type Media = 'images' | 'documents';
+export type MediaType = 'image' | 'document';
 /** Processor for watermark embedding and detection. */
 export type Accelerator = 'cpu' | 'gpu';
 /**
@@ -87,7 +87,7 @@ export interface Job {
   accelerator_requested?: Accelerator; accelerator?: Accelerator | null;
 }
 export interface EmbedResult {
-  /** Native watermarked file bytes (image, PDF or video). Write them without re-encoding. */
+  /** Native watermarked file bytes (image, PDF, DOCX or PPTX). Write them without re-encoding. */
   image: Uint8Array;
   /** Unique forensic watermark ID for this file, as 64 hexadecimal characters. */
   watermarkId: string; requestId: string | null; contentType: string; filename: string;
@@ -380,7 +380,7 @@ export interface EtchvOptions {
   largeFileThreshold?: number;
 }
 
-export type UploadKind = 'image' | 'document' | 'video' | 'detect';
+export type UploadKind = 'image' | 'document' | 'detect';
 export interface UploadSession {
   upload_id: string; kind: UploadKind; filename: string; size: number;
   status: 'pending' | 'received' | 'consumed' | 'rejected' | 'expired'; expires_at: string;
@@ -407,8 +407,6 @@ export declare class Etchv {
    * to 20 MB. `activeContent` applies to PDFs.
    */
   embedDocument(document: Uint8Array, data: Record<string, JsonValue>, options?: DocumentOptions): Promise<EmbedResult>;
-  /** Watermark an MP4, MOV, WebM, Matroska, MPEG or AVI video and wait for the verified file. */
-  embedVideo(video: Uint8Array, data: Record<string, JsonValue>, options?: RequestOptions): Promise<EmbedResult>;
   /**
    * Detect an image watermark (synchronous). A dropped connection, or a retry the API reports as
    * still running (409 `request_in_progress`, or `upload_in_use` while the first copy holds the
@@ -420,8 +418,6 @@ export declare class Etchv {
   detectImage(image: Uint8Array, options?: DetectOptions): Promise<DetectionResult>;
   /** Detect watermarks in a PDF (page by page), DOCX or PPTX (synchronous). Retried like `detectImage`. */
   detectDocument(document: Uint8Array, options?: DetectOptions): Promise<DetectionResult>;
-  /** Detect video watermarks; waits for the durable detection job. */
-  detectVideo(video: Uint8Array, options?: RequestOptions): Promise<DetectionResult>;
 
   /** Submit an async embedding job; resolves with the `202` receipt. */
   submitEmbed(media: 'documents', file: Uint8Array, data: Record<string, JsonValue>, options?: AsyncDocumentOptions): Promise<Job>;

@@ -17,11 +17,11 @@ test('all async media operations return receipts without polling and keep callba
     assert.equal(init.body.get('file').size, 3);
     return Response.json({request_id:'req_' + 'b'.repeat(64), status:'queued'}, {status:202});
   }});
-  for (const media of ['images','documents','videos']) {
+  for (const media of ['images','documents']) {
     const opts = {webhookId, idempotencyKey:'stable_test_key'};
     assert.equal((await client.submitEmbed(media, new Uint8Array([1,2,3]), {asset:'test'}, {...opts, storageDestinationId:'dst_' + 'c'.repeat(32), storageKey:'a b/#file.pdf'})).status, 'queued');
     assert.equal((await client.submitDetection(media, new Uint8Array([1,2,3]), opts)).status, 'queued');
   }
-  assert.equal(calls.length, 6);
+  assert.equal(calls.length, 4);
   assert(calls.every(url => new URL(url).pathname.endsWith('/async')));
 });

@@ -3,9 +3,9 @@ import { once } from 'node:events';
 import { open, readFile, rename, rm, stat } from 'node:fs/promises';
 
 /** SDK version. Sent in the `User-Agent` header of every request. */
-export const VERSION = '1.7.0';
+export const VERSION = '2.0.0';
 
-const MEDIA = ['images', 'documents', 'videos'];
+const MEDIA = ['images', 'documents'];
 const MB = 1024 * 1024;
 export const LARGE_FILE_THRESHOLD = 40 * MB;
 const EMBED_MAX_BYTES = 50 * MB;
@@ -20,9 +20,9 @@ export const UPLOAD_MIN_BYTES_PER_SECOND = 128 * 1024;
 export const ARCHIVE_MAX_BYTES = 1024 * MB + 64 * MB;
 const UPLOAD_CHUNK_BYTES = 64 * 1024;
 const FINAL_BATCH = ['completed', 'failed', 'cancelled', 'expired'];
-const UPLOAD_KINDS = { images: 'image', documents: 'document', videos: 'video' };
-const FILENAMES = { images: 'image.png', documents: 'document.pdf', videos: 'video.mp4' };
-const DURABLE = ['watermarks/images', 'watermarks/documents', 'watermarks/videos', 'watermarks/videos/detect'];
+const UPLOAD_KINDS = { images: 'image', documents: 'document' };
+const FILENAMES = { images: 'image.png', documents: 'document.pdf' };
+const DURABLE = ['watermarks/images', 'watermarks/documents'];
 // Detections answered in the request: the API replays them for the same Idempotency-Key.
 const REPLAYABLE = ['watermarks/images/detect', 'watermarks/documents/detect'];
 const IDS = {
@@ -396,7 +396,7 @@ export class Etchv {
     if (signal != null && !(signal instanceof AbortSignal)) throw new TypeError('signal must be an AbortSignal');
     if (!Number.isSafeInteger(timeout) || timeout <= 0) throw new TypeError('timeout must be a positive integer');
     signal?.throwIfAborted();
-    const detectionJob = path.startsWith('watermarks/videos/detect') || path.includes('detection-jobs/');
+    const detectionJob = path.includes('detection-jobs/');
     deadline ??= Date.now() + timeout;
     let requestId = path.match(/watermarks\/(?:detection-)?jobs\/(req_[a-f0-9]{64})/)?.[1] || null;
     const keyed = error => { if (idempotencyKey) error.idempotencyKey = idempotencyKey; return error; };
@@ -489,7 +489,7 @@ export class Etchv {
   }
 
   #asyncPath(media, detect, webhookId) {
-    if (!MEDIA.includes(media)) throw new TypeError('media must be images, documents or videos');
+    if (!MEDIA.includes(media)) throw new TypeError('media must be images or documents');
     if (webhookId != null) checkId('webhook', webhookId);
     return `watermarks/${media}${detect ? '/detect' : ''}/async${webhookId ? '?webhook_id=' + webhookId : ''}`;
   }
@@ -498,11 +498,11 @@ export class Etchv {
 
   /**
    * Upload a file once to a signed URL and return its session (`upload_id`, `status`).
-   * `kind` is `image`, `document`, `video` or `detect`. Embed and detect methods do this
+   * `kind` is `image`, `document` or `detect`. Embed and detect methods do this
    * automatically above `largeFileThreshold`.
    */
   async uploadFile(kind, file, { filename = 'file', signal, timeout = this.#timeout } = {}) {
-    if (!['image', 'document', 'video', 'detect'].includes(kind)) throw new TypeError("kind must be 'image', 'document', 'video' or 'detect'");
+    if (!['image', 'document', 'detect'].includes(kind)) throw new TypeError("kind must be 'image', 'document' or 'detect'");
     if (!(file instanceof Uint8Array) || !file.byteLength) throw new TypeError('file must be a Buffer or Uint8Array with at least 1 byte');
     const session = await this.#json('uploads', { method: 'POST', body: { kind, filename, size: file.byteLength }, signal, timeout });
     const upload = session?.upload;
@@ -1177,8 +1177,6 @@ export class Etchv {
    * removes what a PDF viewer runs by itself; `'keep'`, the default, returns scripts and actions as uploaded.
    */
   async embedDocument(document, data, options = {}) { return this.#embed('documents', document, data, { filename: 'document.pdf', ...options }); }
-  /** Watermark an MP4, MOV, WebM, Matroska, MPEG or AVI video and wait for the verified file. */
-  async embedVideo(video, data, options = {}) { return this.#embed('videos', video, data, { filename: 'video.mp4', ...options }); }
   async #embed(media, file, data, options) {
     const response = await this.#post(`watermarks/${media}`, file, options, encodeData(data));
     return this.#embeddingResult(response);
@@ -1218,16 +1216,11 @@ export class Etchv {
    * like any job.
    */
   async detectDocument(document, options = {}) { return this.#detect('documents', document, { filename: 'document.pdf', ...options }); }
-  /** Detect watermarks in a video; waits for the durable detection job. */
-  async detectVideo(video, options = {}) { return this.#detect('videos', video, { filename: 'video.mp4', ...options }); }
   async #detect(media, file, options) {
     if (options.storageDestinationId != null || options.storageKey != null) throw new TypeError('Storage destinations apply to embedding jobs only');
     const { keepResult, ...rest } = options;
-    if (keepResult != null) {
-      if (media === 'videos') throw new TypeError('keepResult applies to image and document detection only');
-      if (typeof keepResult !== 'boolean') throw new TypeError('keepResult must be a boolean');
-    }
-    if (media !== 'videos' && file instanceof Uint8Array && file.byteLength > SYNC_DETECT_MAX_BYTES) {
+    if (keepResult != null && typeof keepResult !== 'boolean') throw new TypeError('keepResult must be a boolean');
+    if (file instanceof Uint8Array && file.byteLength > SYNC_DETECT_MAX_BYTES) {
       // Synchronous image and PDF detection stops at 95 MB; larger delivered files run as a job.
       const receipt = await this.submitDetection(media, file, rest);
       return this.getDetectionResult(receipt.request_id, callOptions(options));
@@ -1275,13 +1268,8 @@ const OFFICE_TYPES = {
 function fileExtension(bytes, mime) {
   const starts = (signature, offset = 0) => signature.every((byte, i) => bytes[offset + i] === byte);
   const ascii = (text, offset = 0) => starts(Array.from(text, c => c.charCodeAt(0)), offset);
-  if ((mime === 'video/mp4' || mime === 'video/quicktime') && ascii('ftyp', 4)) return mime === 'video/mp4' ? 'mp4' : 'mov';
   if (mime === 'application/pdf' && ascii('%PDF-')) return 'pdf';
   if (OFFICE_TYPES[mime] && ascii('PK\x03\x04')) return OFFICE_TYPES[mime];
-  if ((mime === 'video/webm' || mime === 'video/x-matroska') && starts([0x1a, 0x45, 0xdf, 0xa3])) return mime === 'video/webm' ? 'webm' : 'mkv';
-  if (mime === 'video/mpeg' && starts([0, 0, 1, 0xba])) return 'mpg';
-  if (mime === 'video/mp2t' && bytes.length > 376 && bytes[0] === 0x47 && bytes[188] === 0x47 && bytes[376] === 0x47) return 'ts';
-  if (mime === 'video/x-msvideo' && ascii('RIFF') && ascii('AVI ', 8)) return 'avi';
   if (mime === 'image/png' && starts([137, 80, 78, 71, 13, 10, 26, 10])) return 'png';
   if (mime === 'image/jpeg' && starts([255, 216, 255])) return 'jpg';
   if (mime === 'image/gif' && (ascii('GIF87a') || ascii('GIF89a'))) return 'gif';
